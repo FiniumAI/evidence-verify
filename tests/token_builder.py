@@ -190,6 +190,7 @@ def build_timestamp_token(
     hash_name: str = "sha256",
     tamper_signature: bool = False,
     wrong_root: bool = False,
+    signer_sig_algo: str = "hash-with-rsa",
 ) -> str:
     """Build a base64 RFC3161 TimeStampToken (CMS SignedData) attesting
     ``root_hash_hex`` (or a wrong hash, or a tampered signature, for negative tests)."""
@@ -248,7 +249,10 @@ def build_timestamp_token(
         sid,
         _sequence(_oid(digest_oids[hash_name]), _tlv(0x05, b"")),
         _implicit_attrs(signed_attrs),
-        _sequence(_oid(sig_algos[hash_name]), _tlv(0x05, b"")),
+        _sequence(
+            _oid("1.2.840.113549.1.1.1" if signer_sig_algo == "rsaEncryption" else sig_algos[hash_name]),
+            _tlv(0x05, b""),
+        ),
         _tlv(0x04, signature),
     )
     encap = _sequence(_oid(_TST_INFO_OID), _explicit_zero(_tlv(0x04, tst_der)))
