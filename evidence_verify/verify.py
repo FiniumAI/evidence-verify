@@ -134,6 +134,8 @@ _DIGEST_OID_MAP = {
 }
 
 # Signature algorithm OID (RSA PKCS#1 v1.5) -> hash name.
+_RSA_ENCRYPTION_OID = "1.2.840.113549.1.1.1"  # rsaEncryption (hash in digestAlgorithm)
+
 _SIG_ALGO_MAP = {
     "1.2.840.113549.1.1.11": "sha256",  # sha256WithRSAEncryption
     "1.2.840.113549.1.1.12": "sha384",  # sha384WithRSAEncryption
@@ -334,7 +336,13 @@ def _parse_signer_info(si_tlv: _Tlv) -> dict:
     sig_algo_hash = None
     sa_kids = _read_children(sig_alg)
     if sa_kids and sa_kids[0].tag == _OID:
-        sig_algo_hash = _SIG_ALGO_MAP.get(_decode_oid(sa_kids[0]))
+        algo_oid = _decode_oid(sa_kids[0])
+        sig_algo_hash = _SIG_ALGO_MAP.get(algo_oid)
+        # RFC 5652 section 5.3 / RFC 3370 section 3.2: SignerInfo.signatureAlgorithm
+        # may be plain rsaEncryption, with the hash carried in digestAlgorithm.
+        # Real TSAs (DigiCert, Sectigo) issue tokens in exactly this shape.
+        if sig_algo_hash is None and algo_oid == _RSA_ENCRYPTION_OID:
+            sig_algo_hash = digest_name
 
     return {
         "sid": sid_parsed,

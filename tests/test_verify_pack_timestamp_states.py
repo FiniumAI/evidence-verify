@@ -71,6 +71,30 @@ class TimestampStateTests(pack_builder.TmpDirTestCase):
             {"imprint": "ok", "signature": "ok", "chain": "not_checked"},
         )
 
+    def test_rsaencryption_signer_algorithm_is_token_verified(self):
+        """Real TSA tokens (DigiCert, Sectigo) put plain rsaEncryption in
+        SignerInfo.signatureAlgorithm and the hash in digestAlgorithm."""
+        key, cert = _make_signer()
+        files = _pack_files(timestamp_fn=_make_timestamp_fn(key, cert, signer_sig_algo="rsaEncryption"))
+        zip_path = pack_builder.write_pack_zip(files, self.dir / "token_rsaencryption.zip")
+
+        ok, problems, manifest = verify_pack(zip_path)
+
+        self.assertTrue(ok, problems)
+        self.assertEqual(manifest["timestamp_state"], "token_verified")
+        self.assertEqual(manifest["timestamp_checks"]["signature"], "ok")
+
+    def test_rsaencryption_signer_algorithm_tampered_signature_is_rejected(self):
+        key, cert = _make_signer()
+        files = _pack_files(timestamp_fn=_make_timestamp_fn(
+            key, cert, signer_sig_algo="rsaEncryption", tamper_signature=True))
+        zip_path = pack_builder.write_pack_zip(files, self.dir / "token_rsaencryption_bad.zip")
+
+        _ok, _problems, manifest = verify_pack(zip_path)
+
+        self.assertNotEqual(manifest["timestamp_state"], "token_verified")
+        self.assertNotEqual(manifest["timestamp_checks"]["signature"], "ok")
+
     # ----------------------------------------------------------------------- #
     # 2. valid signed token + anchor → token_signature_verified
     # ----------------------------------------------------------------------- #
